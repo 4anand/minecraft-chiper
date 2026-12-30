@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Minecraft Cipher Web - App</title>
+    <style>
+        body { font-family: 'Courier New', monospace; background: #333; color: #eee; padding: 20px; }
+        .container { max-width: 800px; margin: auto; background: #222; padding: 20px; border: 4px solid #555; }
+        h1 { color: #5f5; text-shadow: 2px 2px #000; text-align: center;}
+
+        /* Tabs */
+        .tabs { display: flex; gap: 5px; margin-bottom: 20px; }
+        .tab-btn { background: #555; color: #eee; border: none; padding: 10px 20px; cursor: pointer; }
+        .tab-btn.active { background: #5f5; color: #000; }
+        .tab-content { display: none; padding: 20px; background: #111; border: 2px solid #555; }
+        .tab-content.active { display: block; }
+
+        textarea { width: 100%; height: 100px; background: #000; color: #fff; border: 2px solid #555; margin-top: 10px;}
+        button { background: #5f5; color: #000; border: none; padding: 10px 20px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        #output, #codebook-list { margin-top: 20px; padding: 10px; background: #000; border: 1px solid #555; word-break: break-all; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Minecraft Cipher</h1>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="openTab('encrypt')">Enkripsi</button>
+            <button class="tab-btn" onclick="openTab('decrypt')">Dekripsi</button>
+            <button class="tab-btn" onclick="openTab('codebook')">Codebook</button>
+        </div>
+
+        <div id="encrypt" class="tab-content active">
+            <textarea id="plain-input" placeholder="Masukkan plaintext..."></textarea>
+            <button onclick="handleEncrypt()">Enkripsi</button>
+            <h3>Hasil:</h3>
+            <div id="enc-output"></div>
+        </div>
+
+        <div id="decrypt" class="tab-content">
+            <textarea id="cipher-input" placeholder="Masukkan ciphertext..."></textarea>
+            <button onclick="handleDecrypt()">Dekripsi</button>
+            <h3>Hasil:</h3>
+            <div id="dec-output"></div>
+        </div>
+
+        <div id="codebook" class="tab-content">
+            <button onclick="resetCodebook()">Reset Codebook</button>
+            <div id="codebook-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const wordMap = new Map();
+        const revMap = new Map();
+        let currentPool = ["Diamond_Pickaxe", "Iron_Sword", "Oak_Log", "TNT", "Obsidian"]; // Simplified pool
+
+        function rot13(str) { return str.replace(/[a-zA-Z]/g, (c) => String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26)); }
+
+        function pipelineEncrypt(text) {
+            let tokenized = text.split(' ').map(w => {
+                if(!wordMap.has(w)) {
+                    let token = currentPool[wordMap.size % currentPool.length] + (wordMap.size+1);
+                    wordMap.set(w, token);
+                    revMap.set(token, w);
+                }
+                return wordMap.get(w);
+            }).join(' ');
+
+            let p1 = rot13(tokenized);
+            let p2 = btoa(p1);
+            let p3 = Array.from(p2).map(c => c.charCodeAt(0).toString(16)).join('');
+            let p4 = Array.from(p3).map(c => c.charCodeAt(0)).join(' ');
+            return p4.split(' ').map(n => parseInt(n).toString(8)).join(' ');
+        }
+
+        function pipelineDecrypt(cipher) {
+            try {
+                let p4 = cipher.split(' ').map(n => parseInt(n, 8)).map(c => String.fromCharCode(c)).join('');
+                let p3 = p4.split(' ').map(n => String.fromCharCode(parseInt(n))).join(''); // Simple reconstruction
+                // Note: Full decryption logic is complex due to pipeline steps,
+                // this is a simplified example for the web tab structure.
+                return "Fitur dekripsi memerlukan logika balik penuh.";
+            } catch(e) { return "Error dekripsi."; }
+        }
+
+        function openTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabName).classList.add('active');
+            event.currentTarget.classList.add('active');
+            if(tabName === 'codebook') updateCodebookUI();
+        }
+
+        function handleEncrypt() {
+            let res = pipelineEncrypt(document.getElementById('plain-input').value);
+            document.getElementById('enc-output').innerText = res;
+        }
+
+        function handleDecrypt() { /* ... */ }
+        function resetCodebook() { wordMap.clear(); revMap.clear(); updateCodebookUI(); }
+        function updateCodebookUI() {
+            let html = "";
+            wordMap.forEach((v, k) => html += `<p>${k} -> ${v}</p>`);
+            document.getElementById('codebook-list').innerHTML = html;
+        }
+    </script>
+</body>
+</html>
