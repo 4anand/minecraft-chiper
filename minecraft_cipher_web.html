@@ -7,23 +7,19 @@
         body { font-family: 'Courier New', monospace; background: #333; color: #eee; padding: 20px; }
         .container { max-width: 800px; margin: auto; background: #222; padding: 20px; border: 4px solid #555; }
         h1 { color: #5f5; text-shadow: 2px 2px #000; text-align: center;}
-
-        /* Tabs */
         .tabs { display: flex; gap: 5px; margin-bottom: 20px; }
         .tab-btn { background: #555; color: #eee; border: none; padding: 10px 20px; cursor: pointer; }
         .tab-btn.active { background: #5f5; color: #000; }
         .tab-content { display: none; padding: 20px; background: #111; border: 2px solid #555; }
         .tab-content.active { display: block; }
-
         textarea { width: 100%; height: 100px; background: #000; color: #fff; border: 2px solid #555; margin-top: 10px;}
         button { background: #5f5; color: #000; border: none; padding: 10px 20px; font-weight: bold; cursor: pointer; margin-top: 10px; }
-        #output, #codebook-list { margin-top: 20px; padding: 10px; background: #000; border: 1px solid #555; word-break: break-all; }
+        #enc-output, #dec-output, #codebook-list { margin-top: 20px; padding: 10px; background: #000; border: 1px solid #555; word-break: break-all; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Minecraft Cipher</h1>
-
         <div class="tabs">
             <button class="tab-btn active" onclick="openTab('encrypt')">Enkripsi</button>
             <button class="tab-btn" onclick="openTab('decrypt')">Dekripsi</button>
@@ -53,10 +49,11 @@
     <script>
         const wordMap = new Map();
         const revMap = new Map();
-        let currentPool = ["Diamond_Pickaxe", "Iron_Sword", "Oak_Log", "TNT", "Obsidian"]; // Simplified pool
+        let currentPool = ["Diamond_Pickaxe", "Iron_Sword", "Oak_Log", "TNT", "Obsidian"];
 
         function rot13(str) { return str.replace(/[a-zA-Z]/g, (c) => String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26)); }
 
+        // Pipeline Enkripsi
         function pipelineEncrypt(text) {
             let tokenized = text.split(' ').map(w => {
                 if(!wordMap.has(w)) {
@@ -68,20 +65,41 @@
             }).join(' ');
 
             let p1 = rot13(tokenized);
-            let p2 = btoa(p1);
-            let p3 = Array.from(p2).map(c => c.charCodeAt(0).toString(16)).join('');
-            let p4 = Array.from(p3).map(c => c.charCodeAt(0)).join(' ');
-            return p4.split(' ').map(n => parseInt(n).toString(8)).join(' ');
+            let p2 = btoa(unescape(encodeURIComponent(p1)));
+
+            let p3 = "";
+            for(let i=0; i<p2.length; i++) p3 += p2.charCodeAt(i).toString(16).padStart(2, '0');
+
+            let p4 = "";
+            for(let i=0; i<p3.length; i++) p4 += p3.charCodeAt(i).toString() + " ";
+
+            return p4.trim().split(' ').map(n => parseInt(n).toString(8)).join(' ');
         }
 
+        // Pipeline Dekripsi yang diperbaiki secara presisi
         function pipelineDecrypt(cipher) {
             try {
-                let p4 = cipher.split(' ').map(n => parseInt(n, 8)).map(c => String.fromCharCode(c)).join('');
-                let p3 = p4.split(' ').map(n => String.fromCharCode(parseInt(n))).join(''); // Simple reconstruction
-                // Note: Full decryption logic is complex due to pipeline steps,
-                // this is a simplified example for the web tab structure.
-                return "Fitur dekripsi memerlukan logika balik penuh.";
-            } catch(e) { return "Error dekripsi."; }
+                // 1. Octal ke Charcode desimal, lalu gabungkan jadi hex string (p3)
+                let p3 = cipher.trim().split(/\s+/).map(oct => String.fromCharCode(parseInt(oct, 8))).join('');
+
+                // 2. Hex string (p3) ke Base64 string (p2)
+                let p2 = "";
+                for (let i = 0; i < p3.length; i += 2) {
+                    let hexPair = p3.substr(i, 2);
+                    p2 += String.fromCharCode(parseInt(hexPair, 16));
+                }
+
+                // 3. Base64 (p2) ke ROT13 string (p1)
+                let p1 = decodeURIComponent(escape(atob(p2)));
+
+                // 4. ROT13 reverse (ROT13 itu simetris, jadi dipanggil sekali lagi mengembalikan token)
+                let tokenized = rot13(p1);
+
+                // 5. Token ke Plaintext menggunakan revMap
+                return tokenized.split(' ').map(t => revMap.get(t) || t).join(' ');
+            } catch(e) {
+                return "Error dekripsi: Data korup atau kunci/codebook tidak cocok.";
+            }
         }
 
         function openTab(tabName) {
@@ -92,17 +110,13 @@
             if(tabName === 'codebook') updateCodebookUI();
         }
 
-        function handleEncrypt() {
-            let res = pipelineEncrypt(document.getElementById('plain-input').value);
-            document.getElementById('enc-output').innerText = res;
-        }
-
-        function handleDecrypt() { /* ... */ }
+        function handleEncrypt() { document.getElementById('enc-output').innerText = pipelineEncrypt(document.getElementById('plain-input').value); }
+        function handleDecrypt() { document.getElementById('dec-output').innerText = pipelineDecrypt(document.getElementById('cipher-input').value); }
         function resetCodebook() { wordMap.clear(); revMap.clear(); updateCodebookUI(); }
         function updateCodebookUI() {
             let html = "";
-            wordMap.forEach((v, k) => html += `<p>${k} -> ${v}</p>`);
-            document.getElementById('codebook-list').innerHTML = html;
+            wordMap.forEach((v, k) => html += `<p>${k} → ${v}</p>`);
+            document.getElementById('codebook-list').innerHTML = html || "<p>Codebook kosong.</p>";
         }
     </script>
 </body>
